@@ -1,0 +1,36 @@
+(
+echo name Build QuickAI Dock Debug APK
+echo.
+echo on
+echo   push
+echo     branches [ main, master ]
+echo   workflow_dispatch
+echo.
+echo jobs
+echo   build
+echo     runs-on ubuntu-latest
+echo     steps
+echo       - name Checkout code
+echo         uses actionscheckout@v4
+echo.
+echo       - name Set up JDK 17
+echo         uses actionssetup-java@v4
+echo         with
+echo           distribution temurin
+echo           java-version '17'
+echo.
+echo       - name Set up Android SDK
+echo         uses android-actionssetup-android@v3
+echo.
+echo       - name Grant execute permission for gradlew
+echo         run chmod +x gradlew
+echo.
+echo       - name Assemble Debug APK
+echo         run .gradlew assembleDebug
+echo.
+echo       - name Upload Debug APK
+echo         uses actionsupload-artifact@v4
+echo         with
+echo           name quickai-dock-debug-apk
+echo           path appbuildoutputsapkdebugapp-debug.apk
+)  .githubworkflowsandroid.yml
