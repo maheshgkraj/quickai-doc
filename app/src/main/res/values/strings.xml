@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">QuickAI Dock</string>
+    <string name="process_text_label">Ask QuickAI</string>
+</resources>
