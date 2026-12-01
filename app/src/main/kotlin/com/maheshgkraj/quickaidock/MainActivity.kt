@@ -3,6 +3,7 @@ package com.maheshgkraj.quickaidock
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -349,7 +350,7 @@ fun QuickAiDockScreen(initialText: String = "") {
                     style = MaterialTheme.typography.labelMedium
                 )
                 Text(
-                    text = AiTarget.entries.joinToString(" · ") { "${it.label}: ${dailyCounts[it] ?: 0}" },
+                    text = AiTarget.entries.joinToString(" · ") { "${it.label}:${dailyCounts[it] ?: 0}" },
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -496,6 +497,33 @@ fun QuickAiDockScreen(initialText: String = "") {
                 .height(160.dp)
         )
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = {
+                    val pasted = readClipboardText(context)
+                    if (pasted.isNotBlank()) {
+                        inputText = pasted
+                        Toast.makeText(context, "Pasted from clipboard", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Paste Clipboard")
+            }
+
+            OutlinedButton(
+                onClick = { inputText = "" },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Clear")
+            }
+        }
+
         if (showPromptPreview) {
             OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -575,12 +603,4 @@ fun QuickAiDockScreen(initialText: String = "") {
     }
 }
 
-private fun copyPromptToClipboard(context: Context, text: String) {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("QuickAI Prompt", text))
-}
-
-private fun openInCustomTab(context: Context, url: String) {
-    val customTabsIntent = CustomTabsIntent.Builder().build()
-    customTabsIntent.launchUrl(context, Uri.parse(url))
-}
+private
