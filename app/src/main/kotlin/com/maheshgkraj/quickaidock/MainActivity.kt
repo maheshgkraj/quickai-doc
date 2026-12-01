@@ -350,7 +350,7 @@ fun QuickAiDockScreen(initialText: String = "") {
                     style = MaterialTheme.typography.labelMedium
                 )
                 Text(
-                    text = AiTarget.entries.joinToString(" · ") { "${it.label}:${dailyCounts[it] ?: 0}" },
+                    text = AiTarget.entries.joinToString(" · ") { "${it.label}: ${dailyCounts[it] ?: 0}" },
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -603,4 +603,31 @@ fun QuickAiDockScreen(initialText: String = "") {
     }
 }
 
-private
+private fun readClipboardText(context: Context): String {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = clipboard.primaryClip ?: return ""
+    if (clip.itemCount == 0) return ""
+    return clip.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+}
+
+private fun copyPromptToClipboard(context: Context, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText("QuickAI Prompt", text))
+}
+
+private fun openInCustomTab(context: Context, url: String) {
+    val uri = Uri.parse(url)
+    try {
+        val customTabsIntent = CustomTabsIntent.Builder().build()
+        customTabsIntent.launchUrl(context, uri)
+    } catch (_: Exception) {
+        try {
+            val fallbackIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(fallbackIntent)
+        } catch (_: Exception) {
+            Toast.makeText(context, "Unable to open $url", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
