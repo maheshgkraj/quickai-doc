@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -89,6 +90,7 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 private val LightDockColors = lightColorScheme(
     primary = Color(0xFF2563EB),
@@ -209,7 +211,8 @@ private data class TaskPreset(
     val title: String,
     val defaultAi: AiTarget,
     val promptPrefix: String,
-    val isVisualShotPreset: Boolean = false
+    val isVisualShotPreset: Boolean = false,
+    val isCustom: Boolean = false
 )
 
 private data class StarterSample(
@@ -230,7 +233,7 @@ private data class AiRecommendation(
     val reason: String
 )
 
-private val taskPresets = listOf(
+private val builtInPresets = listOf(
     TaskPreset(
         id = "cinematic_shot",
         title = "Video Shot",
@@ -295,6 +298,9 @@ private val starterSamples = listOf(
 )
 
 private fun recommendAiForRequest(text: String, preset: TaskPreset): AiRecommendation {
+    if (preset.isCustom) {
+        return AiRecommendation(preset.defaultAi, "Saved default for ${preset.title}")
+    }
     val lower = text.lowercase(Locale.ROOT)
     val videoKeywords = listOf("cinematic", "shot", "hero", "video", "scene", "camera", "dolly", "pan", "9:16", "16:9", "animate", "reel", "short", "drama")
     val klingKeywords = listOf("kling", "character motion", "lip sync", "dance", "stunt")
@@ -346,6 +352,71 @@ private class DockStore(context: Context) {
         return AiTarget.entries.associateWith { 0 }
     }
 
+    fun loadCustomPresets(): List<TaskPreset> {
+        val raw = prefs.getString("custom_presets", "[]") ?: "[]"
+        val arr = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
+        val result = mutableListOf<TaskPreset>()
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val title = item.optString("title", "").trim()
+            val prefix = item.optString("prefix", "").trim()
+            if (title.isNotEmpty() && prefix.isNotEmpty()) {
+                val aiName = item.optString("ai", AiTarget.GEMINI.name)
+                val targetAi = AiTarget.entries.firstOrNull { it.name == aiName } ?: AiTarget.GEMINI
+                result.add(
+                    TaskPreset(
+                        id = item.optString("id", UUID.randomUUID().toString()),
+                        title = title,
+                        defaultAi = targetAi,
+                        promptPrefix = prefix,
+                        isVisualShotPreset = item.optBoolean("visual", false),
+                        isCustom = true
+                    )
+                )
+            }
+        }
+        return result
+    }
+
+    private fun persistCustomPresets(list: List<TaskPreset>): List<TaskPreset> {
+        val arr = JSONArray()
+        list.forEach { preset ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", preset.id)
+                    put("title", preset.title)
+                    put("prefix", preset.promptPrefix)
+                    put("ai", preset.defaultAi.name)
+                    put("visual", preset.isVisualShotPreset)
+                }
+            )
+        }
+        prefs.edit().putString("custom_presets", arr.toString()).apply()
+        return list
+    }
+
+    fun addCustomPreset(
+        title: String,
+        promptPrefix: String,
+        defaultAi: AiTarget,
+        isVisual: Boolean
+    ): List<TaskPreset> {
+        val updated = loadCustomPresets() + TaskPreset(
+            id = "custom_${UUID.randomUUID()}",
+            title = title.trim(),
+            defaultAi = defaultAi,
+            promptPrefix = promptPrefix.trim(),
+            isVisualShotPreset = isVisual,
+            isCustom = true
+        )
+        return persistCustomPresets(updated)
+    }
+
+    fun deleteCustomPreset(id: String): List<TaskPreset> {
+        val updated = loadCustomPresets().filterNot { it.id == id }
+        return persistCustomPresets(updated)
+    }
+
     fun loadRecentPrompts(): List<SavedPromptItem> {
         val raw = prefs.getString("recent_prompts", "[]") ?: "[]"
         val arr = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
@@ -357,7 +428,7 @@ private class DockStore(context: Context) {
                 result.add(
                     SavedPromptItem(
                         snippet = snippet,
-                        presetTitle = item.optString("preset", taskPresets.first().title),
+                        presetTitle = item.optString("preset", builtInPresets.first().title),
                         aiLabel = item.optString("ai", AiTarget.GOOGLE_FLOW.label),
                         pinned = item.optBoolean("pinned", false)
                     )
@@ -450,6 +521,9 @@ fun QuickAiDockApp(initialText: String = "") {
     val context = LocalContext.current
     val store = remember { DockStore(context) }
 
+    var customPresets by remember { mutableStateOf(store.loadCustomPresets()) }
+    val allPresets = remember(customPresets) { builtInPresets + customPresets }
+
     var currentTab by remember { mutableStateOf(BottomTab.CREATE) }
     var selectedPresetIndex by remember { mutableStateOf(0) }
     var selectedStyleIndex by remember { mutableStateOf(0) }
@@ -463,17 +537,19 @@ fun QuickAiDockApp(initialText: String = "") {
 
     var showOptionsSheet by remember { mutableStateOf(false) }
     var showAiPickerSheet by remember { mutableStateOf(false) }
+    var showNewPresetSheet by remember { mutableStateOf(false) }
 
     var inputText by remember(initialText) { mutableStateOf(initialText) }
     var dailyCounts by remember { mutableStateOf(store.loadDailyCounts()) }
     var recentPrompts by remember { mutableStateOf(store.loadRecentPrompts()) }
 
-    val currentPreset = taskPresets[selectedPresetIndex]
+    val safePresetIndex = selectedPresetIndex.coerceIn(0, allPresets.lastIndex)
+    val currentPreset = allPresets[safePresetIndex]
     val recommendation = remember(inputText, currentPreset) {
         recommendAiForRequest(inputText, currentPreset)
     }
 
-    LaunchedEffect(inputText, selectedPresetIndex) {
+    LaunchedEffect(inputText, safePresetIndex) {
         if (autoPickAi) {
             manualAi = recommendation.target
         }
@@ -721,11 +797,12 @@ fun QuickAiDockApp(initialText: String = "") {
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        taskPresets.forEachIndexed { index, preset ->
+                        allPresets.forEachIndexed { index, preset ->
                             FilterChip(
-                                selected = selectedPresetIndex == index,
+                                selected = safePresetIndex == index,
                                 onClick = {
                                     selectedPresetIndex = index
                                     if (preset.isVisualShotPreset && selectedFormatIndex == OutputFormat.STANDARD_TEXT.ordinal) {
@@ -736,6 +813,18 @@ fun QuickAiDockApp(initialText: String = "") {
                                 label = { Text(preset.title) }
                             )
                         }
+
+                        AssistChip(
+                            onClick = { showNewPresetSheet = true },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Outlined.Add,
+                                    contentDescription = "New Preset",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = { Text("New") }
+                        )
                     }
 
                     Card(
@@ -829,7 +918,7 @@ fun QuickAiDockApp(initialText: String = "") {
                             Card(
                                 onClick = {
                                     inputText = item.snippet
-                                    val matchedIndex = taskPresets.indexOfFirst { it.title == item.presetTitle }
+                                    val matchedIndex = allPresets.indexOfFirst { it.title == item.presetTitle }
                                     if (matchedIndex >= 0) {
                                         selectedPresetIndex = matchedIndex
                                     }
@@ -976,6 +1065,95 @@ fun QuickAiDockApp(initialText: String = "") {
         }
     }
 
+    if (showNewPresetSheet) {
+        var newTitle by remember { mutableStateOf("") }
+        var newInstruction by remember { mutableStateOf("") }
+        var newDefaultAi by remember { mutableStateOf(AiTarget.GEMINI) }
+        var newIsVisual by remember { mutableStateOf(false) }
+
+        ModalBottomSheet(onDismissRequest = { showNewPresetSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "New Custom Preset",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+
+                OutlinedTextField(
+                    value = newTitle,
+                    onValueChange = { newTitle = it },
+                    label = { Text("Preset Name (e.g. Drama Scene)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = newInstruction,
+                    onValueChange = { newInstruction = it },
+                    label = { Text("Prompt Instruction") },
+                    placeholder = { Text("e.g. Expand into a 9:16 tense thriller scene with dialogue...") },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp)
+                )
+
+                Text("Default AI Tool", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AiTarget.entries.forEach { target ->
+                        FilterChip(
+                            selected = newDefaultAi == target,
+                            onClick = { newDefaultAi = target },
+                            label = { Text(target.label) }
+                        )
+                    }
+                }
+
+                SwitchRow("Visual / Video preset (skip text headings)", newIsVisual) {
+                    newIsVisual = it
+                }
+
+                Button(
+                    onClick = {
+                        if (newTitle.isBlank() || newInstruction.isBlank()) {
+                            Toast.makeText(context, "Enter both name and instruction", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        customPresets = store.addCustomPreset(
+                            title = newTitle,
+                            promptPrefix = newInstruction,
+                            defaultAi = newDefaultAi,
+                            isVisual = newIsVisual
+                        )
+                        selectedPresetIndex = builtInPresets.size + customPresets.lastIndex
+                        showNewPresetSheet = false
+                        Toast.makeText(context, "Custom preset saved", Toast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Text("Save Preset", fontWeight = FontWeight.SemiBold)
+                }
+
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
     if (showAiPickerSheet) {
         ModalBottomSheet(onDismissRequest = { showAiPickerSheet = false }) {
             Column(
@@ -1110,6 +1288,34 @@ fun QuickAiDockApp(initialText: String = "") {
 
                 SwitchRow("Clean wrapped line breaks", cleanLineBreaks) { cleanLineBreaks = it }
                 SwitchRow("Include Assumptions & Verify sections", structuredOutput) { structuredOutput = it }
+
+                if (customPresets.isNotEmpty()) {
+                    HorizontalDivider()
+                    Text("Your Custom Presets", style = MaterialTheme.typography.labelLarge)
+                    customPresets.forEach { preset ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(preset.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = "Default: ${preset.defaultAi.label}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = {
+                                customPresets = store.deleteCustomPreset(preset.id)
+                                selectedPresetIndex = 0
+                                Toast.makeText(context, "Deleted ${preset.title}", Toast.LENGTH_SHORT).show()
+                            }) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete Custom Preset")
+                            }
+                        }
+                    }
+                }
 
                 Spacer(Modifier.height(16.dp))
             }
