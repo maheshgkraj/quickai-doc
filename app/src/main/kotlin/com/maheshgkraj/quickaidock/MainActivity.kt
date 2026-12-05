@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -80,6 +81,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -145,6 +148,38 @@ private fun QuickAiDockTheme(content: @Composable () -> Unit) {
         else -> LightDockColors
     }
     MaterialTheme(colorScheme = colorScheme, content = content)
+}
+
+@Composable
+private fun AmbientBackdrop(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val verticalGradient = Brush.verticalGradient(
+        colors = listOf(
+            scheme.primaryContainer.copy(alpha = 0.34f),
+            scheme.surface,
+            scheme.secondaryContainer.copy(alpha = 0.22f)
+        )
+    )
+    val spotlightGlow = Brush.radialGradient(
+        colors = listOf(
+            scheme.primary.copy(alpha = 0.16f),
+            Color.Transparent
+        ),
+        center = Offset(240f, 120f),
+        radius = 680f
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(verticalGradient)
+            .background(spotlightGlow)
+    ) {
+        content()
+    }
 }
 
 private enum class BottomTab(val label: String) {
@@ -570,7 +605,10 @@ fun QuickAiDockApp(initialText: String = "") {
         requireStructuredSections = structuredOutput
     )
 
+    val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
@@ -595,14 +633,18 @@ fun QuickAiDockApp(initialText: String = "") {
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color.Transparent
                 )
             )
         },
         bottomBar = {
             Column {
                 if (currentTab == BottomTab.CREATE) {
-                    Surface(tonalElevation = 2.dp, shadowElevation = 4.dp) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        tonalElevation = 4.dp,
+                        shadowElevation = 8.dp
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -662,7 +704,9 @@ fun QuickAiDockApp(initialText: String = "") {
                     }
                 }
 
-                NavigationBar {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                ) {
                     NavigationBarItem(
                         selected = currentTab == BottomTab.CREATE,
                         onClick = { currentTab = BottomTab.CREATE },
@@ -700,331 +744,145 @@ fun QuickAiDockApp(initialText: String = "") {
             }
         }
     ) { innerPadding ->
-        when (currentTab) {
-            BottomTab.CREATE -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = inputText,
-                                onValueChange = { inputText = it },
-                                placeholder = {
-                                    Text("Describe a shot, image, question, or paste text...")
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(155.dp)
-                            )
-
-                            if (inputText.isBlank()) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    starterSamples.forEach { sample ->
-                                        AssistChip(
-                                            onClick = {
-                                                inputText = sample.text
-                                                selectedPresetIndex = sample.presetIndex
-                                            },
-                                            label = { Text(sample.label, style = MaterialTheme.typography.labelSmall) }
-                                        )
-                                    }
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    TextButton(
-                                        onClick = {
-                                            val pasted = readClipboardText(context)
-                                            if (pasted.isNotBlank()) {
-                                                inputText = pasted
-                                            } else {
-                                                Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
-                                            }
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 8.dp)
-                                    ) {
-                                        Icon(Icons.Outlined.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Paste")
-                                    }
-                                    if (inputText.isNotEmpty()) {
-                                        TextButton(
-                                            onClick = { inputText = "" },
-                                            contentPadding = PaddingValues(horizontal = 8.dp)
-                                        ) {
-                                            Text("Clear")
-                                        }
-                                    }
-                                }
-
-                                TextButton(
-                                    onClick = { showPreview = !showPreview },
-                                    contentPadding = PaddingValues(horizontal = 8.dp)
-                                ) {
-                                    Text(if (showPreview) "Hide Prompt" else "Preview Prompt")
-                                }
-                            }
-                        }
-                    }
-
-                    Row(
+        AmbientBackdrop {
+            when (currentTab) {
+                BottomTab.CREATE -> {
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        allPresets.forEachIndexed { index, preset ->
-                            FilterChip(
-                                selected = safePresetIndex == index,
-                                onClick = {
-                                    selectedPresetIndex = index
-                                    if (preset.isVisualShotPreset && selectedFormatIndex == OutputFormat.STANDARD_TEXT.ordinal) {
-                                        selectedFormatIndex = OutputFormat.VERTICAL_9_16.ordinal
-                                    }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                label = { Text(preset.title) }
-                            )
-                        }
-
-                        AssistChip(
-                            onClick = { showNewPresetSheet = true },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Outlined.Add,
-                                    contentDescription = "New Preset",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            label = { Text("New") }
-                        )
-                    }
-
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .clickable { showAiPickerSheet = true }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (autoPickAi) "Recommended: ${activeAi.label}" else "Selected: ${activeAi.label}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Text(
-                                    text = if (autoPickAi) recommendation.reason else "${activeAi.category} · Tap to switch",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                                )
-                            }
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primary
-                            ) {
-                                Text(
-                                    text = "Change",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    if (showPreview) {
                         Card(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            border = cardBorder,
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
+                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = "Generated Prompt",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = finalPrompt,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            BottomTab.HISTORY -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (recentPrompts.isEmpty()) {
-                        Text(
-                            text = "No saved snippets yet. Copy or launch a prompt from Create to see it here.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        recentPrompts.forEach { item ->
-                            Card(
-                                onClick = {
-                                    inputText = item.snippet
-                                    val matchedIndex = allPresets.indexOfFirst { it.title == item.presetTitle }
-                                    if (matchedIndex >= 0) {
-                                        selectedPresetIndex = matchedIndex
-                                    }
-                                    currentTab = BottomTab.CREATE
-                                },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
+                                OutlinedTextField(
+                                    value = inputText,
+                                    onValueChange = { inputText = it },
+                                    placeholder = {
+                                        Text("Describe a shot, image, question, or paste text...")
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(12.dp),
+                                        .height(155.dp)
+                                )
+
+                                if (inputText.isBlank()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        starterSamples.forEach { sample ->
+                                            AssistChip(
+                                                onClick = {
+                                                    inputText = sample.text
+                                                    selectedPresetIndex = sample.presetIndex
+                                                },
+                                                label = { Text(sample.label, style = MaterialTheme.typography.labelSmall) }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = item.snippet,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = "${item.presetTitle} · ${item.aiLabel}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        TextButton(
+                                            onClick = {
+                                                val pasted = readClipboardText(context)
+                                                if (pasted.isNotBlank()) {
+                                                    inputText = pasted
+                                                } else {
+                                                    Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 8.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Paste")
+                                        }
+                                        if (inputText.isNotEmpty()) {
+                                            TextButton(
+                                                onClick = { inputText = "" },
+                                                contentPadding = PaddingValues(horizontal = 8.dp)
+                                            ) {
+                                                Text("Clear")
+                                            }
+                                        }
                                     }
-                                    IconButton(onClick = {
-                                        copyPromptToClipboard(context, item.snippet)
-                                        Toast.makeText(context, "Snippet copied", Toast.LENGTH_SHORT).show()
-                                    }) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.ContentCopy,
-                                            contentDescription = "Copy Snippet",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    IconButton(onClick = { recentPrompts = store.togglePin(item.snippet) }) {
-                                        Icon(
-                                            imageVector = if (item.pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                                            contentDescription = "Pin",
-                                            tint = if (item.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    IconButton(onClick = { recentPrompts = store.deletePrompt(item.snippet) }) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.DeleteOutline,
-                                            contentDescription = "Delete",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+
+                                    TextButton(
+                                        onClick = { showPreview = !showPreview },
+                                        contentPadding = PaddingValues(horizontal = 8.dp)
+                                    ) {
+                                        Text(if (showPreview) "Hide Prompt" else "Preview Prompt")
                                     }
                                 }
                             }
                         }
-                    }
-                }
-            }
 
-            BottomTab.TOOLS -> {
-                val totalToday = dailyCounts.values.sum()
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Today's Launches: $totalToday",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        if (totalToday > 0) {
-                            TextButton(onClick = {
-                                dailyCounts = store.resetDailyCounts()
-                                Toast.makeText(context, "Today's counts reset", Toast.LENGTH_SHORT).show()
-                            }) {
-                                Text("Reset Today")
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            allPresets.forEachIndexed { index, preset ->
+                                FilterChip(
+                                    selected = safePresetIndex == index,
+                                    onClick = {
+                                        selectedPresetIndex = index
+                                        if (preset.isVisualShotPreset && selectedFormatIndex == OutputFormat.STANDARD_TEXT.ordinal) {
+                                            selectedFormatIndex = OutputFormat.VERTICAL_9_16.ordinal
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    label = { Text(preset.title) }
+                                )
                             }
-                        }
-                    }
 
-                    AiTarget.entries.forEach { target ->
-                        val count = dailyCounts[target] ?: 0
+                            AssistChip(
+                                onClick = { showNewPresetSheet = true },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Outlined.Add,
+                                        contentDescription = "New Preset",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text("New") }
+                            )
+                        }
+
                         Card(
-                            onClick = {
-                                autoPickAi = false
-                                manualAi = target
-                                currentTab = BottomTab.CREATE
-                            },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
                             ),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable { showAiPickerSheet = true }
                         ) {
                             Row(
                                 modifier = Modifier
@@ -1035,27 +893,220 @@ fun QuickAiDockApp(initialText: String = "") {
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${target.label} · ${target.category}",
-                                        style = MaterialTheme.typography.titleSmall,
+                                        text = if (autoPickAi) "Recommended: ${activeAi.label}" else "Selected: ${activeAi.label}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                    Text(
+                                        text = if (autoPickAi) recommendation.reason else "${activeAi.category} · Tap to switch",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                    )
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary
+                                ) {
+                                    Text(
+                                        text = "Change",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (showPreview) {
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                border = cardBorder,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "Generated Prompt",
+                                        style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = target.bestFor,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = finalPrompt,
+                                        style = MaterialTheme.typography.bodySmall
                                     )
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer)
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                            }
+                        }
+                    }
+                }
+
+                BottomTab.HISTORY -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (recentPrompts.isEmpty()) {
+                            Text(
+                                text = "No saved snippets yet. Copy or launch a prompt from Create to see it here.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            recentPrompts.forEach { item ->
+                                Card(
+                                    onClick = {
+                                        inputText = item.snippet
+                                        val matchedIndex = allPresets.indexOfFirst { it.title == item.presetTitle }
+                                        if (matchedIndex >= 0) {
+                                            selectedPresetIndex = matchedIndex
+                                        }
+                                        currentTab = BottomTab.CREATE
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = cardBorder,
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(
-                                        text = "$count today",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = item.snippet,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                text = "${item.presetTitle} · ${item.aiLabel}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        IconButton(onClick = {
+                                            copyPromptToClipboard(context, item.snippet)
+                                            Toast.makeText(context, "Snippet copied", Toast.LENGTH_SHORT).show()
+                                        }) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.ContentCopy,
+                                                contentDescription = "Copy Snippet",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        IconButton(onClick = { recentPrompts = store.togglePin(item.snippet) }) {
+                                            Icon(
+                                                imageVector = if (item.pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                                                contentDescription = "Pin",
+                                                tint = if (item.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        IconButton(onClick = { recentPrompts = store.deletePrompt(item.snippet) }) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.DeleteOutline,
+                                                contentDescription = "Delete",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                BottomTab.TOOLS -> {
+                    val totalToday = dailyCounts.values.sum()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Today's Launches: $totalToday",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (totalToday > 0) {
+                                TextButton(onClick = {
+                                    dailyCounts = store.resetDailyCounts()
+                                    Toast.makeText(context, "Today's counts reset", Toast.LENGTH_SHORT).show()
+                                }) {
+                                    Text("Reset Today")
+                                }
+                            }
+                        }
+
+                        AiTarget.entries.forEach { target ->
+                            val count = dailyCounts[target] ?: 0
+                            Card(
+                                onClick = {
+                                    autoPickAi = false
+                                    manualAi = target
+                                    currentTab = BottomTab.CREATE
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                border = cardBorder,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${target.label} · ${target.category}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = target.bestFor,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primaryContainer)
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = "$count today",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
                                 }
                             }
                         }
