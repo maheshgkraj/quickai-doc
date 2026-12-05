@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -211,6 +212,12 @@ private data class TaskPreset(
     val isVisualShotPreset: Boolean = false
 )
 
+private data class StarterSample(
+    val label: String,
+    val text: String,
+    val presetIndex: Int
+)
+
 private data class SavedPromptItem(
     val snippet: String,
     val presetTitle: String,
@@ -269,6 +276,24 @@ private val taskPresets = listOf(
     )
 )
 
+private val starterSamples = listOf(
+    StarterSample(
+        label = "Try: Hero Shot",
+        text = "Cinematic shot of hero entering ancient temple courtyard at dusk in rain",
+        presetIndex = 0
+    ),
+    StarterSample(
+        label = "Try: Poster Image",
+        text = "Dramatic mystery thriller poster with golden clockwork key and misty ruins",
+        presetIndex = 1
+    ),
+    StarterSample(
+        label = "Try: Kannada ↔ Eng",
+        text = "Explain clearly in Kannada and English how edge caching reduces latency",
+        presetIndex = 3
+    )
+)
+
 private fun recommendAiForRequest(text: String, preset: TaskPreset): AiRecommendation {
     val lower = text.lowercase(Locale.ROOT)
     val videoKeywords = listOf("cinematic", "shot", "hero", "video", "scene", "camera", "dolly", "pan", "9:16", "16:9", "animate", "reel", "short", "drama")
@@ -314,6 +339,11 @@ private class DockStore(context: Context) {
         current.forEach { (ai, count) -> obj.put(ai.name, count) }
         prefs.edit().putString("usage_date", todayKey).putString("usage_json", obj.toString()).apply()
         return current
+    }
+
+    fun resetDailyCounts(): Map<AiTarget, Int> {
+        prefs.edit().putString("usage_date", todayKey).putString("usage_json", "{}").apply()
+        return AiTarget.entries.associateWith { 0 }
     }
 
     fun loadRecentPrompts(): List<SavedPromptItem> {
@@ -506,6 +536,10 @@ fun QuickAiDockApp(initialText: String = "") {
                         ) {
                             OutlinedButton(
                                 onClick = {
+                                    if (preparedInput.isBlank()) {
+                                        Toast.makeText(context, "Enter or paste text first", Toast.LENGTH_SHORT).show()
+                                        return@OutlinedButton
+                                    }
                                     copyPromptToClipboard(context, finalPrompt)
                                     recentPrompts = store.saveRecentPrompt(
                                         snippet = preparedInput,
@@ -523,6 +557,10 @@ fun QuickAiDockApp(initialText: String = "") {
 
                             Button(
                                 onClick = {
+                                    if (preparedInput.isBlank()) {
+                                        Toast.makeText(context, "Enter or paste text first", Toast.LENGTH_SHORT).show()
+                                        return@Button
+                                    }
                                     copyPromptToClipboard(context, finalPrompt)
                                     dailyCounts = store.incrementCount(activeAi)
                                     recentPrompts = store.saveRecentPrompt(
@@ -596,7 +634,6 @@ fun QuickAiDockApp(initialText: String = "") {
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // 1. Clean Input Card Front and Center
                     Card(
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
@@ -617,8 +654,27 @@ fun QuickAiDockApp(initialText: String = "") {
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(160.dp)
+                                    .height(155.dp)
                             )
+
+                            if (inputText.isBlank()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    starterSamples.forEach { sample ->
+                                        AssistChip(
+                                            onClick = {
+                                                inputText = sample.text
+                                                selectedPresetIndex = sample.presetIndex
+                                            },
+                                            label = { Text(sample.label, style = MaterialTheme.typography.labelSmall) }
+                                        )
+                                    }
+                                }
+                            }
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -661,7 +717,6 @@ fun QuickAiDockApp(initialText: String = "") {
                         }
                     }
 
-                    // 2. Single Clean Mode Strip
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -683,7 +738,6 @@ fun QuickAiDockApp(initialText: String = "") {
                         }
                     }
 
-                    // 3. Compact Smart AI Recommendation Card (Tap Change to pick any tool)
                     Card(
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(
@@ -728,7 +782,6 @@ fun QuickAiDockApp(initialText: String = "") {
                         }
                     }
 
-                    // 4. Optional Prompt Preview
                     if (showPreview) {
                         Card(
                             shape = RoundedCornerShape(16.dp),
@@ -776,6 +829,10 @@ fun QuickAiDockApp(initialText: String = "") {
                             Card(
                                 onClick = {
                                     inputText = item.snippet
+                                    val matchedIndex = taskPresets.indexOfFirst { it.title == item.presetTitle }
+                                    if (matchedIndex >= 0) {
+                                        selectedPresetIndex = matchedIndex
+                                    }
                                     currentTab = BottomTab.CREATE
                                 },
                                 shape = RoundedCornerShape(16.dp),
@@ -803,6 +860,16 @@ fun QuickAiDockApp(initialText: String = "") {
                                             text = "${item.presetTitle} · ${item.aiLabel}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = {
+                                        copyPromptToClipboard(context, item.snippet)
+                                        Toast.makeText(context, "Snippet copied", Toast.LENGTH_SHORT).show()
+                                    }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.ContentCopy,
+                                            contentDescription = "Copy Snippet",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     IconButton(onClick = { recentPrompts = store.togglePin(item.snippet) }) {
@@ -836,11 +903,25 @@ fun QuickAiDockApp(initialText: String = "") {
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "Today's Launches: $totalToday",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Today's Launches: $totalToday",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (totalToday > 0) {
+                            TextButton(onClick = {
+                                dailyCounts = store.resetDailyCounts()
+                                Toast.makeText(context, "Today's counts reset", Toast.LENGTH_SHORT).show()
+                            }) {
+                                Text("Reset Today")
+                            }
+                        }
+                    }
 
                     AiTarget.entries.forEach { target ->
                         val count = dailyCounts[target] ?: 0
@@ -895,7 +976,6 @@ fun QuickAiDockApp(initialText: String = "") {
         }
     }
 
-    // Clean Bottom Sheet for Choosing AI Tool
     if (showAiPickerSheet) {
         ModalBottomSheet(onDismissRequest = { showAiPickerSheet = false }) {
             Column(
@@ -963,7 +1043,6 @@ fun QuickAiDockApp(initialText: String = "") {
         }
     }
 
-    // Clean Bottom Sheet for Prompt Framing & Guardrails
     if (showOptionsSheet) {
         ModalBottomSheet(onDismissRequest = { showOptionsSheet = false }) {
             Column(
