@@ -11,7 +11,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.browser.customtabs.CustomTabsIntent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -32,20 +31,38 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
@@ -55,7 +72,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -74,33 +90,33 @@ import java.util.Date
 import java.util.Locale
 
 private val LightDockColors = lightColorScheme(
-    primary = Color(0xFF2B59C3),
+    primary = Color(0xFF2563EB),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFDCE4FF),
-    onPrimaryContainer = Color(0xFF00174B),
-    secondary = Color(0xFF006874),
+    primaryContainer = Color(0xFFDBEAFE),
+    onPrimaryContainer = Color(0xFF1E3A8A),
+    secondary = Color(0xFF0D9488),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFF97F0FF),
-    onSecondaryContainer = Color(0xFF001F24),
-    background = Color(0xFFF7F9FC),
-    surface = Color(0xFFF7F9FC),
-    surfaceVariant = Color(0xFFE3E8F2),
-    onSurfaceVariant = Color(0xFF434753)
+    secondaryContainer = Color(0xFFCCFBF1),
+    onSecondaryContainer = Color(0xFF134E4A),
+    background = Color(0xFFF8FAFC),
+    surface = Color(0xFFF8FAFC),
+    surfaceVariant = Color(0xFFE2E8F0),
+    onSurfaceVariant = Color(0xFF475569)
 )
 
 private val DarkDockColors = darkColorScheme(
-    primary = Color(0xFFB4C5FF),
-    onPrimary = Color(0xFF00297A),
-    primaryContainer = Color(0xFF0B3FA8),
-    onPrimaryContainer = Color(0xFFDCE4FF),
-    secondary = Color(0xFF4FD8EB),
-    onSecondary = Color(0xFF00363D),
-    secondaryContainer = Color(0xFF004F58),
-    onSecondaryContainer = Color(0xFF97F0FF),
-    background = Color(0xFF10131A),
-    surface = Color(0xFF10131A),
-    surfaceVariant = Color(0xFF252A36),
-    onSurfaceVariant = Color(0xFFC3C6D4)
+    primary = Color(0xFF93C5FD),
+    onPrimary = Color(0xFF1E3A8A),
+    primaryContainer = Color(0xFF1D4ED8),
+    onPrimaryContainer = Color(0xFFDBEAFE),
+    secondary = Color(0xFF5EEAD4),
+    onSecondary = Color(0xFF134E4A),
+    secondaryContainer = Color(0xFF115E59),
+    onSecondaryContainer = Color(0xFFCCFBF1),
+    background = Color(0xFF0F172A),
+    surface = Color(0xFF0F172A),
+    surfaceVariant = Color(0xFF1E293B),
+    onSurfaceVariant = Color(0xFF94A3B8)
 )
 
 class MainActivity : ComponentActivity() {
@@ -109,7 +125,7 @@ class MainActivity : ComponentActivity() {
         val initialText = intent?.getStringExtra("initial_text").orEmpty()
         setContent {
             QuickAiDockTheme {
-                QuickAiDockScreen(initialText = initialText)
+                QuickAiDockApp(initialText = initialText)
             }
         }
     }
@@ -128,26 +144,37 @@ private fun QuickAiDockTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = colorScheme, content = content)
 }
 
-private enum class AiTarget(val label: String, val url: String) {
-    GOOGLE_FLOW("Google Flow (Veo)", "https://flow.google.com/"),
-    KLING_AI("Kling AI", "https://app.klingai.com/"),
-    MIDJOURNEY("Midjourney", "https://www.midjourney.com/"),
-    LEONARDO_AI("Leonardo.ai", "https://app.leonardo.ai/"),
-    GEMINI("Gemini", "https://gemini.google.com/app"),
-    CLAUDE("Claude", "https://claude.ai/"),
-    CHATGPT("ChatGPT", "https://chatgpt.com/"),
-    DEEPSEEK("DeepSeek", "https://chat.deepseek.com/")
+private enum class BottomTab(val label: String) {
+    CREATE("Create"),
+    HISTORY("History"),
+    TOOLS("AI Guide")
+}
+
+private enum class AiTarget(
+    val label: String,
+    val category: String,
+    val bestFor: String,
+    val url: String
+) {
+    GOOGLE_FLOW("Google Flow (Veo)", "Video", "Cinematic shots & 9:16 / 16:9 AI video scenes", "https://flow.google.com/"),
+    KLING_AI("Kling AI", "Video", "Dynamic character motion, action & lip-sync video", "https://app.klingai.com/"),
+    MIDJOURNEY("Midjourney", "Image", "High-craft posters, dramatic art & thumbnails", "https://www.midjourney.com/"),
+    LEONARDO_AI("Leonardo.ai", "Image", "Game assets, characters & concept art", "https://app.leonardo.ai/"),
+    GEMINI("Gemini", "Chat & Bilingual", "Kannada ↔ English translation & quick synthesis", "https://gemini.google.com/app"),
+    CLAUDE("Claude", "Writing & Notes", "Fact-checked writing, summaries & study notes", "https://claude.ai/"),
+    CHATGPT("ChatGPT", "General", "Structured drafts, brainstorming & Q&A", "https://chatgpt.com/"),
+    DEEPSEEK("DeepSeek", "Code & Logic", "Programming, debugging, math & step-by-step logic", "https://chat.deepseek.com/")
 }
 
 private enum class ContextStyle(val label: String, val instruction: String) {
     BALANCED("Balanced", "Keep the output clear, accurate, and easy to scan."),
-    SPOKEN("Spoken / Simple", "Use everyday conversational phrasing and plain words suitable for speaking out loud."),
-    STUDY("Study / Exam", "Structure with concise headings, definitions, key takeaways, and quick revision points.")
+    SPOKEN("Spoken / Simple", "Use everyday conversational phrasing and plain words."),
+    STUDY("Study / Exam", "Structure with concise headings, definitions, and key takeaways.")
 }
 
 private enum class OutputFormat(val label: String, val spec: String) {
-    VERTICAL_9_16("9:16 Vertical", "Framing: 9:16 vertical mobile/shorts composition with clean vertical headroom and subject centered in the safe zone."),
-    CINEMA_16_9("16:9 Cinema", "Framing: 16:9 widescreen cinematic frame with balanced foreground, midground, and background depth."),
+    VERTICAL_9_16("9:16 Vertical", "Framing: 9:16 vertical mobile composition with clean headroom."),
+    CINEMA_16_9("16:9 Cinema", "Framing: 16:9 widescreen cinematic frame with foreground/background depth."),
     STANDARD_TEXT("Standard Text", "Format: Clean structured text response.")
 }
 
@@ -155,25 +182,23 @@ private enum class GroundingLevel(val label: String, val rules: String) {
     STRICT_FACTS(
         "Strict Fact Check",
         """
-        - Do NOT guess, fabricate, or extrapolate facts, statistics, quotes, URLs, or dates.
-        - If information is missing or uncertain, explicitly say what cannot be verified.
-        - Separate confirmed points from any necessary assumptions.
+        - Do NOT guess or fabricate facts, statistics, quotes, URLs, or dates.
+        - Explicitly state what cannot be verified if information is missing.
+        - Separate confirmed points from assumptions.
         """.trimIndent()
     ),
     SOURCE_ONLY(
         "Source Text Only",
         """
-        - Answer ONLY using information explicitly present in the provided text below.
-        - If the answer is not in the provided text, state clearly: "Not found in the provided text."
-        - Do not bring in outside facts unless explicitly asked.
+        - Answer ONLY using information explicitly in the provided text.
+        - If missing, state: "Not found in the provided text."
         """.trimIndent()
     ),
     REASONED_GUIDE(
         "Clear & Grounded",
         """
-        - Give a direct, well-structured answer with practical steps or examples.
-        - Clearly label any assumptions or trade-offs.
-        - Flag ambiguities in the user's request before answering if needed.
+        - Give a direct, well-structured answer with practical steps.
+        - Label any assumptions clearly.
         """.trimIndent()
     )
 }
@@ -181,7 +206,6 @@ private enum class GroundingLevel(val label: String, val rules: String) {
 private data class TaskPreset(
     val id: String,
     val title: String,
-    val subtitle: String,
     val defaultAi: AiTarget,
     val promptPrefix: String,
     val isVisualShotPreset: Boolean = false
@@ -190,7 +214,8 @@ private data class TaskPreset(
 private data class SavedPromptItem(
     val snippet: String,
     val presetTitle: String,
-    val aiLabel: String
+    val aiLabel: String,
+    val pinned: Boolean = false
 )
 
 private data class AiRecommendation(
@@ -201,122 +226,68 @@ private data class AiRecommendation(
 private val taskPresets = listOf(
     TaskPreset(
         id = "cinematic_shot",
-        title = "Cinematic Shot",
-        subtitle = "Prompt-to-video scene builder for Google Flow (Veo) & Kling AI",
+        title = "Video Shot",
         defaultAi = AiTarget.GOOGLE_FLOW,
         promptPrefix = """
             Expand the rough shot idea below into a vivid, ready-to-use prompt-to-video generation prompt.
-            Include:
-            1. Subject, wardrobe, expression, and exact entrance/action motion.
-            2. Shot framing, camera movement, and focal length/lens feel.
-            3. Lighting direction, atmosphere/weather, color palette, and depth layers.
-            4. Motion consistency and negative constraints (no extra limbs, no text watermarks, no face morphing).
-            5. Two quick variable slots ([Setting/Location] and [Mood/Lighting]) so the user can customize in one second.
+            Include subject & action motion, camera framing/movement, lighting/atmosphere, negative constraints (no extra limbs, no text watermarks, no face morphing), and two quick [Setting] / [Mood] variable slots.
         """.trimIndent(),
         isVisualShotPreset = true
     ),
     TaskPreset(
         id = "image_prompt",
-        title = "AI Image Prompt",
-        subtitle = "Still image, poster, character & asset prompt builder",
+        title = "Image",
         defaultAi = AiTarget.MIDJOURNEY,
         promptPrefix = """
-            Turn the rough visual idea below into a rich, detailed still-image generation prompt.
-            Include:
-            1. Main subject, styling/details, pose or focal object, and composition.
-            2. Lighting style, color palette, atmosphere, and camera/lens aesthetic.
-            3. Environment details and depth separation.
-            4. Clean negative constraints (no blurry artifacts, no extra limbs, no watermarks).
-            5. Two quick variable slots ([Style/Medium] and [Lighting/Mood]) for instant tweaking.
+            Turn the rough visual idea below into a detailed still-image generation prompt with subject styling, composition, lighting, color mood, and clean negative constraints.
         """.trimIndent(),
         isVisualShotPreset = true
     ),
     TaskPreset(
         id = "hallucination_guard",
-        title = "Anti-Hallucination",
-        subtitle = "Refine vague requests with strict fact & assumption checks",
+        title = "Fact-Check",
         defaultAi = AiTarget.CLAUDE,
-        promptPrefix = "Rewrite the rough request below into a clear, unambiguous prompt and then answer it accurately following all guardrails."
+        promptPrefix = "Rewrite the request below into a clear, unambiguous prompt and answer it accurately following all guardrails."
     ),
     TaskPreset(
         id = "kn_en",
-        title = "Kannada ↔ English",
-        subtitle = "Natural bilingual translation with everyday phrasing nuances",
+        title = "Kannada ↔ Eng",
         defaultAi = AiTarget.GEMINI,
-        promptPrefix = "Translate and explain clearly in both natural everyday Kannada and clear English. Include key vocabulary or phrasing nuances if helpful."
+        promptPrefix = "Translate and explain clearly in both natural everyday Kannada and clear English, noting helpful phrasing nuances."
     ),
     TaskPreset(
         id = "study_notes",
         title = "Study Notes",
-        subtitle = "Convert raw passages into structured exam-ready summaries",
         defaultAi = AiTarget.CLAUDE,
         promptPrefix = "Turn the following material into structured study notes with clear concepts, examples, and summary bullets."
     ),
     TaskPreset(
         id = "deep_breakdown",
-        title = "Step Breakdown",
-        subtitle = "Deconstruct complex logic with concrete examples & edge cases",
+        title = "Code & Logic",
         defaultAi = AiTarget.DEEPSEEK,
-        promptPrefix = "Break down the following logic or concept step by step with concrete examples and edge cases."
+        promptPrefix = "Break down the following code, logic, or concept step by step with concrete examples and edge cases."
     )
 )
 
 private fun recommendAiForRequest(text: String, preset: TaskPreset): AiRecommendation {
     val lower = text.lowercase(Locale.ROOT)
-    val videoKeywords = listOf(
-        "cinematic", "shot", "hero", "video", "scene", "camera", "dolly", "pan",
-        "zoom", "9:16", "16:9", "animate", "animation", "reel", "short", "drama",
-        "lighting", "slow motion", "action"
-    )
-    val klingKeywords = listOf("kling", "character motion", "lip sync", "dance", "stunt", "b-roll")
-    val leonardoKeywords = listOf("game asset", "sprite", "icon", "concept art", "character design", "environment art", "leonardo")
-    val imageKeywords = listOf(
-        "image", "poster", "thumbnail", "illustration", "portrait", "wallpaper",
-        "artwork", "painting", "logo", "midjourney", "still", "photo"
-    )
-    val codeKeywords = listOf(
-        "code", "kotlin", "python", "sql", "bug", "error", "stacktrace", "gradle",
-        "algorithm", "complexity", "function", "class", "api", "json", "regex", "html"
-    )
-    val kannadaKeywords = listOf("kannada", "ಕನ್ನಡ", "translate", "translation", "meaning", "spoken")
+    val videoKeywords = listOf("cinematic", "shot", "hero", "video", "scene", "camera", "dolly", "pan", "9:16", "16:9", "animate", "reel", "short", "drama")
+    val klingKeywords = listOf("kling", "character motion", "lip sync", "dance", "stunt")
+    val leonardoKeywords = listOf("game asset", "sprite", "icon", "concept art", "character design", "leonardo")
+    val imageKeywords = listOf("image", "poster", "thumbnail", "illustration", "portrait", "wallpaper", "artwork", "logo", "midjourney")
+    val codeKeywords = listOf("code", "kotlin", "python", "sql", "bug", "error", "gradle", "algorithm", "function", "class", "api", "json", "html")
+    val kannadaKeywords = listOf("kannada", "ಕನ್ನಡ", "translate", "translation", "meaning")
 
     return when {
-        klingKeywords.any { lower.contains(it) } -> AiRecommendation(
-            target = AiTarget.KLING_AI,
-            reason = "Auto-matched Kling AI for motion & character video generation"
-        )
-        preset.id == "cinematic_shot" || videoKeywords.any { lower.contains(it) } -> AiRecommendation(
-            target = AiTarget.GOOGLE_FLOW,
-            reason = "Auto-matched Google Flow (Veo) for prompt-to-video scene generation"
-        )
-        leonardoKeywords.any { lower.contains(it) } -> AiRecommendation(
-            target = AiTarget.LEONARDO_AI,
-            reason = "Auto-matched Leonardo.ai for game assets & stylized concept art"
-        )
-        preset.id == "image_prompt" || imageKeywords.any { lower.contains(it) } -> AiRecommendation(
-            target = AiTarget.MIDJOURNEY,
-            reason = "Auto-matched Midjourney for high-craft still image & visual art generation"
-        )
-        codeKeywords.any { lower.contains(it) } || preset.id == "deep_breakdown" -> AiRecommendation(
-            target = AiTarget.DEEPSEEK,
-            reason = "Auto-matched DeepSeek for code, technical logic & step-by-step analysis"
-        )
-        kannadaKeywords.any { lower.contains(it) } || preset.id == "kn_en" -> AiRecommendation(
-            target = AiTarget.GEMINI,
-            reason = "Auto-matched Gemini for bilingual Kannada ↔ English & quick synthesis"
-        )
-        preset.id == "hallucination_guard" || preset.id == "study_notes" -> AiRecommendation(
-            target = AiTarget.CLAUDE,
-            reason = "Auto-matched Claude for structured notes & careful anti-hallucination reasoning"
-        )
-        lower.length > 260 -> AiRecommendation(
-            target = AiTarget.CHATGPT,
-            reason = "Auto-matched ChatGPT for long-text structuring & clear responses"
-        )
-        else -> AiRecommendation(
-            target = preset.defaultAi,
-            reason = "Default for ${preset.title}"
-        )
+        klingKeywords.any { lower.contains(it) } -> AiRecommendation(AiTarget.KLING_AI, "Best for character motion & video")
+        preset.id == "cinematic_shot" || videoKeywords.any { lower.contains(it) } -> AiRecommendation(AiTarget.GOOGLE_FLOW, "Best for prompt-to-video scenes")
+        leonardoKeywords.any { lower.contains(it) } -> AiRecommendation(AiTarget.LEONARDO_AI, "Best for game assets & concept art")
+        preset.id == "image_prompt" || imageKeywords.any { lower.contains(it) } -> AiRecommendation(AiTarget.MIDJOURNEY, "Best for detailed still visuals")
+        codeKeywords.any { lower.contains(it) } || preset.id == "deep_breakdown" -> AiRecommendation(AiTarget.DEEPSEEK, "Best for code & step-by-step logic")
+        kannadaKeywords.any { lower.contains(it) } || preset.id == "kn_en" -> AiRecommendation(AiTarget.GEMINI, "Best for Kannada ↔ English & quick answers")
+        preset.id == "hallucination_guard" || preset.id == "study_notes" -> AiRecommendation(AiTarget.CLAUDE, "Best for structured notes & fact checks")
+        lower.length > 260 -> AiRecommendation(AiTarget.CHATGPT, "Best for organizing long text")
+        else -> AiRecommendation(preset.defaultAi, "Recommended for ${preset.title}")
     }
 }
 
@@ -328,10 +299,7 @@ private class DockStore(context: Context) {
     fun loadDailyCounts(): Map<AiTarget, Int> {
         val savedDate = prefs.getString("usage_date", "")
         if (savedDate != todayKey) {
-            prefs.edit()
-                .putString("usage_date", todayKey)
-                .putString("usage_json", "{}")
-                .apply()
+            prefs.edit().putString("usage_date", todayKey).putString("usage_json", "{}").apply()
             return AiTarget.entries.associateWith { 0 }
         }
         val raw = prefs.getString("usage_json", "{}") ?: "{}"
@@ -344,10 +312,7 @@ private class DockStore(context: Context) {
         current[target] = (current[target] ?: 0) + 1
         val obj = JSONObject()
         current.forEach { (ai, count) -> obj.put(ai.name, count) }
-        prefs.edit()
-            .putString("usage_date", todayKey)
-            .putString("usage_json", obj.toString())
-            .apply()
+        prefs.edit().putString("usage_date", todayKey).putString("usage_json", obj.toString()).apply()
         return current
     }
 
@@ -363,54 +328,54 @@ private class DockStore(context: Context) {
                     SavedPromptItem(
                         snippet = snippet,
                         presetTitle = item.optString("preset", taskPresets.first().title),
-                        aiLabel = item.optString("ai", AiTarget.GOOGLE_FLOW.label)
+                        aiLabel = item.optString("ai", AiTarget.GOOGLE_FLOW.label),
+                        pinned = item.optBoolean("pinned", false)
                     )
                 )
             }
         }
-        return result
+        return result.sortedByDescending { it.pinned }
     }
 
-    fun saveRecentPrompt(snippet: String, presetTitle: String, aiLabel: String): List<SavedPromptItem> {
-        val cleaned = snippet.trim()
-        if (cleaned.isEmpty()) return loadRecentPrompts()
-        val updated = buildList {
-            add(SavedPromptItem(cleaned, presetTitle, aiLabel))
-            loadRecentPrompts()
-                .filterNot { it.snippet == cleaned }
-                .take(7)
-                .forEach { add(it) }
-        }
+    private fun persistPrompts(list: List<SavedPromptItem>): List<SavedPromptItem> {
+        val sorted = list.sortedByDescending { it.pinned }.take(15)
         val arr = JSONArray()
-        updated.forEach { item ->
+        sorted.forEach { item ->
             arr.put(
                 JSONObject().apply {
                     put("snippet", item.snippet)
                     put("preset", item.presetTitle)
                     put("ai", item.aiLabel)
+                    put("pinned", item.pinned)
                 }
             )
         }
         prefs.edit().putString("recent_prompts", arr.toString()).apply()
-        return updated
+        return sorted
     }
 
-    fun loadPresetAiMap(): Map<String, AiTarget> {
-        val raw = prefs.getString("preset_ai_map", "{}") ?: "{}"
-        val obj = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
-        return taskPresets.associate { preset ->
-            val savedName = obj.optString(preset.id, preset.defaultAi.name)
-            val resolved = runCatching { AiTarget.valueOf(savedName) }.getOrDefault(preset.defaultAi)
-            preset.id to resolved
+    fun saveRecentPrompt(snippet: String, presetTitle: String, aiLabel: String): List<SavedPromptItem> {
+        val cleaned = snippet.trim()
+        if (cleaned.isEmpty()) return loadRecentPrompts()
+        val existing = loadRecentPrompts()
+        val wasPinned = existing.firstOrNull { it.snippet == cleaned }?.pinned ?: false
+        val updated = buildList {
+            add(SavedPromptItem(cleaned, presetTitle, aiLabel, pinned = wasPinned))
+            existing.filterNot { it.snippet == cleaned }.forEach { add(it) }
         }
+        return persistPrompts(updated)
     }
 
-    fun setPresetAi(presetId: String, target: AiTarget): Map<String, AiTarget> {
-        val updated = loadPresetAiMap().toMutableMap().apply { put(presetId, target) }
-        val obj = JSONObject()
-        updated.forEach { (id, ai) -> obj.put(id, ai.name) }
-        prefs.edit().putString("preset_ai_map", obj.toString()).apply()
-        return updated
+    fun togglePin(snippet: String): List<SavedPromptItem> {
+        val updated = loadRecentPrompts().map {
+            if (it.snippet == snippet) it.copy(pinned = !it.pinned) else it
+        }
+        return persistPrompts(updated)
+    }
+
+    fun deletePrompt(snippet: String): List<SavedPromptItem> {
+        val updated = loadRecentPrompts().filterNot { it.snippet == snippet }
+        return persistPrompts(updated)
     }
 }
 
@@ -439,54 +404,55 @@ private fun buildRefinedPrompt(
         append(format.spec)
         append("\nStyle: ")
         append(style.instruction)
-        append("\n\nAnti-Hallucination & Consistency Rules:\n")
+        append("\n\nRules:\n")
         append(grounding.rules)
         if (requireStructuredSections && !preset.isVisualShotPreset) {
-            append("\n- Format the output with clear headings: 'Answer', 'Assumptions & Limits', and 'Uncertain / Needs Verification'.")
+            append("\n- Include clear headings: 'Answer', 'Assumptions', and 'Uncertain / Needs Verification'.")
         }
-        append("\n\nRough Input:\n")
+        append("\n\nInput:\n")
         append(preparedInput)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QuickAiDockScreen(initialText: String = "") {
+fun QuickAiDockApp(initialText: String = "") {
     val context = LocalContext.current
     val store = remember { DockStore(context) }
 
+    var currentTab by remember { mutableStateOf(BottomTab.CREATE) }
     var selectedPresetIndex by remember { mutableStateOf(0) }
     var selectedStyleIndex by remember { mutableStateOf(0) }
     var selectedFormatIndex by remember { mutableStateOf(0) }
     var selectedGroundingIndex by remember { mutableStateOf(0) }
     var autoPickAi by remember { mutableStateOf(true) }
+    var manualAi by remember { mutableStateOf(AiTarget.GOOGLE_FLOW) }
     var cleanLineBreaks by remember { mutableStateOf(true) }
     var structuredOutput by remember { mutableStateOf(true) }
-    var showAdvancedOptions by remember { mutableStateOf(false) }
-    var showPromptPreview by remember { mutableStateOf(false) }
-    var inputText by remember(initialText) { mutableStateOf(initialText) }
+    var showPreview by remember { mutableStateOf(false) }
 
-    val presetAiMap = remember {
-        mutableStateMapOf<String, AiTarget>().apply { putAll(store.loadPresetAiMap()) }
-    }
+    var showOptionsSheet by remember { mutableStateOf(false) }
+    var showAiPickerSheet by remember { mutableStateOf(false) }
+
+    var inputText by remember(initialText) { mutableStateOf(initialText) }
+    var dailyCounts by remember { mutableStateOf(store.loadDailyCounts()) }
+    var recentPrompts by remember { mutableStateOf(store.loadRecentPrompts()) }
+
     val currentPreset = taskPresets[selectedPresetIndex]
     val recommendation = remember(inputText, currentPreset) {
         recommendAiForRequest(inputText, currentPreset)
     }
 
-    LaunchedEffect(autoPickAi, inputText, selectedPresetIndex) {
+    LaunchedEffect(inputText, selectedPresetIndex) {
         if (autoPickAi) {
-            presetAiMap.putAll(store.setPresetAi(currentPreset.id, recommendation.target))
+            manualAi = recommendation.target
         }
     }
 
-    val selectedAi = presetAiMap[currentPreset.id] ?: recommendation.target
+    val activeAi = if (autoPickAi) recommendation.target else manualAi
     val selectedStyle = ContextStyle.entries[selectedStyleIndex]
     val selectedFormat = OutputFormat.entries[selectedFormatIndex]
     val selectedGrounding = GroundingLevel.entries[selectedGroundingIndex]
-
-    var dailyCounts by remember { mutableStateOf(store.loadDailyCounts()) }
-    var recentPrompts by remember { mutableStateOf(store.loadRecentPrompts()) }
 
     val preparedInput = normalizeSourceText(inputText, cleanLineBreaks)
     val finalPrompt = buildRefinedPrompt(
@@ -497,23 +463,29 @@ fun QuickAiDockScreen(initialText: String = "") {
         preparedInput = preparedInput,
         requireStructuredSections = structuredOutput
     )
-    val totalToday = dailyCounts.values.sum()
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(
-                            text = "QuickAI Dock",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Smart AI Router · $totalToday launches today",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Text(
+                        text = when (currentTab) {
+                            BottomTab.CREATE -> "QuickAI Dock"
+                            BottomTab.HISTORY -> "Saved & Recent"
+                            BottomTab.TOOLS -> "AI Tool Guide"
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                actions = {
+                    if (currentTab == BottomTab.CREATE) {
+                        IconButton(onClick = { showOptionsSheet = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Tune,
+                                contentDescription = "Prompt Settings"
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -522,425 +494,397 @@ fun QuickAiDockScreen(initialText: String = "") {
             )
         },
         bottomBar = {
-            Surface(
-                tonalElevation = 3.dp,
-                shadowElevation = 6.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            copyPromptToClipboard(context, finalPrompt)
-                            recentPrompts = store.saveRecentPrompt(
-                                snippet = preparedInput,
-                                presetTitle = currentPreset.title,
-                                aiLabel = selectedAi.label
-                            )
-                            Toast.makeText(context, "Refined prompt copied", Toast.LENGTH_SHORT).show()
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.height(50.dp)
-                    ) {
-                        Text("Copy Only")
-                    }
+            Column {
+                if (currentTab == BottomTab.CREATE) {
+                    Surface(tonalElevation = 2.dp, shadowElevation = 4.dp) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    copyPromptToClipboard(context, finalPrompt)
+                                    recentPrompts = store.saveRecentPrompt(
+                                        snippet = preparedInput,
+                                        presetTitle = currentPreset.title,
+                                        aiLabel = activeAi.label
+                                    )
+                                    Toast.makeText(context, "Prompt copied", Toast.LENGTH_SHORT).show()
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp),
+                                modifier = Modifier.height(50.dp)
+                            ) {
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy")
+                            }
 
-                    Button(
-                        onClick = {
-                            copyPromptToClipboard(context, finalPrompt)
-                            dailyCounts = store.incrementCount(selectedAi)
-                            recentPrompts = store.saveRecentPrompt(
-                                snippet = preparedInput,
-                                presetTitle = currentPreset.title,
-                                aiLabel = selectedAi.label
-                            )
-                            openInCustomTab(context, selectedAi.url)
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp)
-                    ) {
-                        Text(
-                            text = "Copy & Open ${selectedAi.label}",
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                            Button(
+                                onClick = {
+                                    copyPromptToClipboard(context, finalPrompt)
+                                    dailyCounts = store.incrementCount(activeAi)
+                                    recentPrompts = store.saveRecentPrompt(
+                                        snippet = preparedInput,
+                                        presetTitle = currentPreset.title,
+                                        aiLabel = activeAi.label
+                                    )
+                                    openInCustomTab(context, activeAi.url)
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                            ) {
+                                Text(
+                                    text = "Copy & Open ${activeAi.label}",
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
+                }
+
+                NavigationBar {
+                    NavigationBarItem(
+                        selected = currentTab == BottomTab.CREATE,
+                        onClick = { currentTab = BottomTab.CREATE },
+                        icon = {
+                            Icon(
+                                if (currentTab == BottomTab.CREATE) Icons.Rounded.AutoAwesome else Icons.Outlined.AutoAwesome,
+                                contentDescription = "Create"
+                            )
+                        },
+                        label = { Text("Create") }
+                    )
+                    NavigationBarItem(
+                        selected = currentTab == BottomTab.HISTORY,
+                        onClick = { currentTab = BottomTab.HISTORY },
+                        icon = {
+                            Icon(
+                                if (currentTab == BottomTab.HISTORY) Icons.Rounded.History else Icons.Outlined.History,
+                                contentDescription = "History"
+                            )
+                        },
+                        label = { Text("History") }
+                    )
+                    NavigationBarItem(
+                        selected = currentTab == BottomTab.TOOLS,
+                        onClick = { currentTab = BottomTab.TOOLS },
+                        icon = {
+                            Icon(
+                                if (currentTab == BottomTab.TOOLS) Icons.Rounded.BarChart else Icons.Outlined.BarChart,
+                                contentDescription = "AI Guide"
+                            )
+                        },
+                        label = { Text("AI Guide") }
+                    )
                 }
             }
         }
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+        when (currentTab) {
+            BottomTab.CREATE -> {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = currentPreset.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary
-                        ) {
-                            Text(
-                                text = "→ ${selectedAi.label}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    Text(
-                        text = currentPreset.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                    )
-                }
-            }
-
-            SectionLabel("1. Choose Prompt Mode")
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                taskPresets.forEachIndexed { index, preset ->
-                    FilterChip(
-                        selected = selectedPresetIndex == index,
-                        onClick = {
-                            selectedPresetIndex = index
-                            if (preset.isVisualShotPreset && selectedFormatIndex == OutputFormat.STANDARD_TEXT.ordinal) {
-                                selectedFormatIndex = OutputFormat.VERTICAL_9_16.ordinal
-                            }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        label = { Text(preset.title) }
-                    )
-                }
-            }
-
-            SectionLabel("2. Recommended & Target AI Tool")
-            Text(
-                text = if (autoPickAi) recommendation.reason else "Manual override active for ${currentPreset.title}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AiTarget.entries.forEach { target ->
-                    val count = dailyCounts[target] ?: 0
-                    FilterChip(
-                        selected = selectedAi == target,
-                        onClick = {
-                            autoPickAi = false
-                            presetAiMap.putAll(store.setPresetAi(currentPreset.id, target))
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    // 1. Clean Input Card Front and Center
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                         ),
-                        label = {
-                            Text(if (count > 0) "${target.label} ($count)" else target.label)
-                        }
-                    )
-                }
-            }
-
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = "3. Your Request, Shot or Image Idea",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "${preparedInput.length} chars",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = inputText,
+                                onValueChange = { inputText = it },
+                                placeholder = {
+                                    Text("Describe a shot, image, question, or paste text...")
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(160.dp)
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    TextButton(
+                                        onClick = {
+                                            val pasted = readClipboardText(context)
+                                            if (pasted.isNotBlank()) {
+                                                inputText = pasted
+                                            } else {
+                                                Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Paste")
+                                    }
+                                    if (inputText.isNotEmpty()) {
+                                        TextButton(
+                                            onClick = { inputText = "" },
+                                            contentPadding = PaddingValues(horizontal = 8.dp)
+                                        ) {
+                                            Text("Clear")
+                                        }
+                                    }
+                                }
+
+                                TextButton(
+                                    onClick = { showPreview = !showPreview },
+                                    contentPadding = PaddingValues(horizontal = 8.dp)
+                                ) {
+                                    Text(if (showPreview) "Hide Prompt" else "Preview Prompt")
+                                }
+                            }
+                        }
                     }
 
-                    OutlinedTextField(
-                        value = inputText,
-                        onValueChange = { inputText = it },
-                        placeholder = {
-                            Text("e.g. cinematic shot of hero entering temple at dusk...")
-                        },
-                        shape = RoundedCornerShape(14.dp),
+                    // 2. Single Clean Mode Strip
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(145.dp)
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
-                            onClick = {
-                                val pasted = readClipboardText(context)
-                                if (pasted.isNotBlank()) {
-                                    inputText = pasted
-                                    Toast.makeText(context, "Pasted from clipboard", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Paste Clipboard")
+                        taskPresets.forEachIndexed { index, preset ->
+                            FilterChip(
+                                selected = selectedPresetIndex == index,
+                                onClick = {
+                                    selectedPresetIndex = index
+                                    if (preset.isVisualShotPreset && selectedFormatIndex == OutputFormat.STANDARD_TEXT.ordinal) {
+                                        selectedFormatIndex = OutputFormat.VERTICAL_9_16.ordinal
+                                    }
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                label = { Text(preset.title) }
+                            )
                         }
+                    }
 
-                        OutlinedButton(
-                            onClick = { inputText = "" },
-                            enabled = inputText.isNotEmpty(),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
+                    // 3. Compact Smart AI Recommendation Card (Tap Change to pick any tool)
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { showAiPickerSheet = true }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Clear")
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (autoPickAi) "Recommended: ${activeAi.label}" else "Selected: ${activeAi.label}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = if (autoPickAi) recommendation.reason else "${activeAi.category} · Tap to switch",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary
+                            ) {
+                                Text(
+                                    text = "Change",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // 4. Optional Prompt Preview
+                    if (showPreview) {
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Generated Prompt",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = finalPrompt,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { showAdvancedOptions = !showAdvancedOptions }
-            ) {
+            BottomTab.HISTORY -> {
                 Column(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Auto-Router, Guardrails & Framing",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "${if (autoPickAi) "Auto AI: ON" else "Auto AI: OFF"} · ${selectedFormat.label} · ${selectedGrounding.label}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    if (recentPrompts.isEmpty()) {
                         Text(
-                            text = if (showAdvancedOptions) "Hide" else "Customize",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
+                            text = "No saved snippets yet. Copy or launch a prompt from Create to see it here.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-
-                    AnimatedVisibility(visible = showAdvancedOptions) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            HorizontalDivider()
-
-                            SwitchOptionRow(
-                                title = "Auto-recommend AI tool from request",
-                                checked = autoPickAi,
-                                onCheckedChange = { autoPickAi = it }
-                            )
-
-                            Text("Format / Framing", style = MaterialTheme.typography.labelMedium)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    } else {
+                        recentPrompts.forEach { item ->
+                            Card(
+                                onClick = {
+                                    inputText = item.snippet
+                                    currentTab = BottomTab.CREATE
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutputFormat.entries.forEachIndexed { index, fmt ->
-                                    FilterChip(
-                                        selected = selectedFormatIndex == index,
-                                        onClick = { selectedFormatIndex = index },
-                                        label = { Text(fmt.label) }
-                                    )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = item.snippet,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = "${item.presetTitle} · ${item.aiLabel}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { recentPrompts = store.togglePin(item.snippet) }) {
+                                        Icon(
+                                            imageVector = if (item.pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                                            contentDescription = "Pin",
+                                            tint = if (item.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { recentPrompts = store.deletePrompt(item.snippet) }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = "Delete",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
-
-                            Text("Hallucination Guard", style = MaterialTheme.typography.labelMedium)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                GroundingLevel.entries.forEachIndexed { index, level ->
-                                    FilterChip(
-                                        selected = selectedGroundingIndex == index,
-                                        onClick = { selectedGroundingIndex = index },
-                                        label = { Text(level.label) }
-                                    )
-                                }
-                            }
-
-                            Text("Response Style", style = MaterialTheme.typography.labelMedium)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                ContextStyle.entries.forEachIndexed { index, style ->
-                                    FilterChip(
-                                        selected = selectedStyleIndex == index,
-                                        onClick = { selectedStyleIndex = index },
-                                        label = { Text(style.label) }
-                                    )
-                                }
-                            }
-
-                            SwitchOptionRow(
-                                title = "Clean wrapped line breaks",
-                                checked = cleanLineBreaks,
-                                onCheckedChange = { cleanLineBreaks = it }
-                            )
-                            SwitchOptionRow(
-                                title = "Require Assumptions & Uncertain sections",
-                                checked = structuredOutput,
-                                onCheckedChange = { structuredOutput = it }
-                            )
-                            SwitchOptionRow(
-                                title = "Show live refined prompt preview",
-                                checked = showPromptPreview,
-                                onCheckedChange = { showPromptPreview = it }
-                            )
                         }
                     }
                 }
             }
 
-            AnimatedVisibility(visible = showPromptPreview) {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+            BottomTab.TOOLS -> {
+                val totalToday = dailyCounts.values.sum()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "Refined Prompt Preview",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = finalPrompt,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            }
+                    Text(
+                        text = "Today's Launches: $totalToday",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
 
-            if (recentPrompts.isNotEmpty()) {
-                SectionLabel("Recent Snippets (Tap to Load)")
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    recentPrompts.forEach { item ->
+                    AiTarget.entries.forEach { target ->
+                        val count = dailyCounts[target] ?: 0
                         Card(
-                            onClick = { inputText = item.snippet },
-                            shape = RoundedCornerShape(14.dp),
+                            onClick = {
+                                autoPickAi = false
+                                manualAi = target
+                                currentTab = BottomTab.CREATE
+                            },
+                            shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = item.aiLabel.take(2).uppercase(),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = item.snippet,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = MaterialTheme.typography.bodyMedium
+                                        text = "${target.label} · ${target.category}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "${item.presetTitle} · ${item.aiLabel}",
-                                        style = MaterialTheme.typography.labelSmall,
+                                        text = target.bestFor,
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "$count today",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                 }
                             }
@@ -948,42 +892,161 @@ fun QuickAiDockScreen(initialText: String = "") {
                     }
                 }
             }
+        }
+    }
 
-            Spacer(modifier = Modifier.height(8.dp))
+    // Clean Bottom Sheet for Choosing AI Tool
+    if (showAiPickerSheet) {
+        ModalBottomSheet(onDismissRequest = { showAiPickerSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Choose AI Tool",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Auto", style = MaterialTheme.typography.labelMedium)
+                        Spacer(Modifier.width(6.dp))
+                        Switch(
+                            checked = autoPickAi,
+                            onCheckedChange = {
+                                autoPickAi = it
+                                if (it) showAiPickerSheet = false
+                            }
+                        )
+                    }
+                }
+
+                AiTarget.entries.forEach { target ->
+                    Card(
+                        onClick = {
+                            autoPickAi = false
+                            manualAi = target
+                            showAiPickerSheet = false
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (activeAi == target) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            }
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = "${target.label} (${target.category})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = target.bestFor,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
+    // Clean Bottom Sheet for Prompt Framing & Guardrails
+    if (showOptionsSheet) {
+        ModalBottomSheet(onDismissRequest = { showOptionsSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Prompt Options",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text("Framing / Ratio", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutputFormat.entries.forEachIndexed { index, fmt ->
+                        FilterChip(
+                            selected = selectedFormatIndex == index,
+                            onClick = { selectedFormatIndex = index },
+                            label = { Text(fmt.label) }
+                        )
+                    }
+                }
+
+                Text("Accuracy Guardrail", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    GroundingLevel.entries.forEachIndexed { index, level ->
+                        FilterChip(
+                            selected = selectedGroundingIndex == index,
+                            onClick = { selectedGroundingIndex = index },
+                            label = { Text(level.label) }
+                        )
+                    }
+                }
+
+                Text("Tone & Style", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ContextStyle.entries.forEachIndexed { index, style ->
+                        FilterChip(
+                            selected = selectedStyleIndex == index,
+                            onClick = { selectedStyleIndex = index },
+                            label = { Text(style.label) }
+                        )
+                    }
+                }
+
+                HorizontalDivider()
+
+                SwitchRow("Clean wrapped line breaks", cleanLineBreaks) { cleanLineBreaks = it }
+                SwitchRow("Include Assumptions & Verify sections", structuredOutput) { structuredOutput = it }
+
+                Spacer(Modifier.height(16.dp))
+            }
         }
     }
 }
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onBackground
-    )
-}
-
-@Composable
-private fun SwitchOptionRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
+private fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f)
-        )
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange
-        )
+        Text(text = title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
