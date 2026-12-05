@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Dock Base Pill -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.92"
+        android:pathData="M34,68h40c2.2,0 4,1.8 4,4s-1.8,4 -4,4H34c-2.2,0 -4,-1.8 -4,-4S31.8,68 34,68z" />
+    <!-- Main AI Spark -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,28L58.2,43.8L74,48L58.2,52.2L54,68L49.8,52.2L34,48L49.8,43.8Z" />
+    <!-- Accent Star -->
+    <path
+        android:fillColor="#CCFBF1"
+        android:pathData="M71,29L72.6,34.4L78,36L72.6,37.6L71,43L69.4,37.6L64,36L69.4,34.4Z" />
+</vector>
